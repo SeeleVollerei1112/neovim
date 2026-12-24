@@ -25,24 +25,44 @@ local function project_root(path)
   end
 end
 
--- Only a live multi-project launcher needs a pipe. Standalone projects use TCP.
+-- Use the same launcher as PowerShell. Do not race its TCP listener at startup.
+local function ensure_launcher(dir, root)
+  local script = vim.fn.stdpath("config") .. "/eggitor/project.cjs"
+  if vim.fn.has("win32") == 0 or vim.fn.filereadable(script) == 0 then return true end
+  local node = vim.fn.exepath("node")
+  if node == "" then
+    vim.notify("Eggitor 需要 Node.js 22+", vim.log.levels.ERROR)
+    return false
+  end
+  local result = vim.system({ node, script, dir, root, "nvim", tostring(vim.fn.getpid()) },
+    { text = true, cwd = dir }):wait(8000)
+  if result.code ~= 0 then
+    vim.notify("Eggitor: " .. vim.trim(result.stderr or "启动器未响应"), vim.log.levels.ERROR)
+    return false
+  end
+  return true
+end
+
 local function register_launcher(dir, root)
-  if vim.g.eggitor_local_listener then return end
+  if vim.g.eggitor_local_listener then return true end
   local path = dir .. "/launcher-state.json"
-  if vim.fn.filereadable(path) == 0 then return end
+  if vim.fn.filereadable(path) == 0 then return true end
   local ok, state = pcall(function() return vim.json.decode(table.concat(vim.fn.readfile(path), "\n")) end)
-  if not ok or type(state) ~= "table" or type(state.projects) ~= "table" then return end
-  if type(state.pid) ~= "number" or state.pid <= 0 or not vim.uv.kill(state.pid, 0) then return end
+  if not ok or type(state) ~= "table" or type(state.projects) ~= "table" then return true end
+  if type(state.pid) ~= "number" or state.pid <= 0 or not vim.uv.kill(state.pid, 0) then return true end
   for port, project in pairs(state.projects) do
     if type(project) == "table" and type(project.root) == "string" and tonumber(port)
       and type(project.key) == "string" and #project.key == 24 and project.key:match("^%x+$")
       and vim.fs.normalize(project.root):lower() == root:lower() then
       if pcall(vim.fn.serverstart, [[\\.\pipe\eggitor-]] .. project.key) then
         vim.g.eggitor_local_listener = { root = root, port = tonumber(port), editor_port = tonumber(port), pipe = project.key }
+        return true
       end
-      return
+      vim.notify("Eggitor 工程已在其他窗口中监听", vim.log.levels.WARN)
+      return false
     end
   end
+  return true
 end
 
 local function watch_projects(plugin)
@@ -56,7 +76,7 @@ local function watch_projects(plugin)
   -- Each Rex tab owns one Neovim process. Never move its listener to another map.
   local function attach(root)
     if not root then return end
-    register_launcher(plugin.dir, root)
+    if not ensure_launcher(plugin.dir, root) or not register_launcher(plugin.dir, root) then return end
     require("lazy").load({ plugins = { plugin.name } })
     local value, err = require("eggitor").panel_port(root)
     local port = tonumber(value)

@@ -21,11 +21,19 @@ In a Codex or Claude Code terminal, press **Ctrl+Alt+G** to open or hide a Neovi
 
 ## Eggitor
 
-Lazy installs [eggitor.nvim](https://github.com/SeeleVollerei1112/eggitor.nvim) using Node.js 22+ and npm. Opening Neo-tree in a regular project leaves Eggitor unloaded. Opening an Eggitor directory or file, or changing into its directory, starts the listener for the first project containing `eggy.json` in that Neovim process. The sidebar and console share that connection. Use `:Eggitor sidebar` or `:Eggitor console` to display them.
+On Windows, install Node.js 22+ with npm and let Lazy install [eggitor.nvim](https://github.com/SeeleVollerei1112/eggitor.nvim). Opening an Eggitor directory or file, or changing into its directory, starts the shared launcher. Ordinary projects and headless commands do not start it. Each project needs its own `serverPort` in `eggy.json`.
 
-Open each map in its own Neovim process, for example in separate Rex tabs. Give each project a distinct `serverPort` in `eggy.json` (the fallback is 9000). Editing a file from another map does not switch the automatic listener. Exit Neovim to release the connection.
+To enable the same behavior on PowerShell 7 startup and directory changes, add the following line once to `$PROFILE` and open a new terminal.
 
-Direct connections work without a launcher. To open Rex tabs from the editor and restore launcher-managed maps, follow the plugin's multi-project launcher instructions. The launcher generates `launcher-state.json` in the plugin directory. The Rex trust rule points to `%LOCALAPPDATA%\nvim-data\lazy\eggitor.nvim\resume.vim`.
+```powershell
+if (Test-Path -LiteralPath "$env:LOCALAPPDATA\nvim\eggitor\profile.ps1") { . "$env:LOCALAPPDATA\nvim\eggitor\profile.ps1" }
+```
+
+Use a separate Neovim process for each map. When the editor connects, the launcher reuses the current project or opens a tab in the Eggitor Rex session. Use `:Eggitor sidebar` or `:Eggitor console` to display its panels. The Rex trust rule points to `%LOCALAPPDATA%\nvim-data\lazy\eggitor.nvim\resume.vim`.
+
+The launcher reads sibling project folders and the editor project list. Set `EGGITOR_VSCODE_PROJECTS` to override the default `D:\FeverApps\party_pc\Documents\vscode_projs.json` path. The configuration keeps runtime data under Neovim's data directory and does not edit the game's project list.
+
+Before the first project opens, the launcher waits while a triggering shell is alive. After that, it exits shortly after the last Eggitor Neovim process closes, even if PowerShell is still open. Re-enter the directory or open the project again to restart it. No login task is needed. Launchers started separately retain their own lifetime.
 
 ## Personal preferences preserved
 
