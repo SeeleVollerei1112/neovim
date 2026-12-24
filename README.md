@@ -19,7 +19,13 @@ After Neovim installs Catppuccin, copy both Lua files from [rex/](rex/) to `%APP
 
 In a Codex or Claude Code terminal, press **Ctrl+Alt+G** to open or hide a Neovim draft. In normal or visual mode, **Space d p** pastes without submitting and **Space d s** sends the draft or selection with Enter. **Space d x** sends and cuts a selection. Try paste first with an empty prompt.
 
-The local Eggitor plugin is separate. Neovim skips it when `%LOCALAPPDATA%\nvim-data\local\eggitor.nvim` is absent. The Rex trust rule allows automatic resume with that plugin's `resume.vim`. Omit that rule if you do not use Eggitor.
+## Eggitor
+
+Lazy installs [eggitor.nvim](https://github.com/SeeleVollerei1112/eggitor.nvim) using Node.js 22+ and npm. Opening Neo-tree in a regular project leaves Eggitor unloaded. Opening an Eggitor directory or file, or changing into its directory, starts the listener for the first project containing `eggy.json` in that Neovim process. The sidebar and console share that connection. Use `:Eggitor sidebar` or `:Eggitor console` to display them.
+
+Open each map in its own Neovim process, for example in separate Rex tabs. Give each project a distinct `serverPort` in `eggy.json` (the fallback is 9000). Editing a file from another map does not switch the automatic listener. Exit Neovim to release the connection.
+
+Direct connections work without a launcher. To open Rex tabs from the editor and restore launcher-managed maps, follow the plugin's multi-project launcher instructions. The launcher generates `launcher-state.json` in the plugin directory. The Rex trust rule points to `%LOCALAPPDATA%\nvim-data\lazy\eggitor.nvim\resume.vim`.
 
 ## Personal preferences preserved
 
